@@ -80,10 +80,10 @@ data class AppRule(
 )
 
 data class AiConfig(
-    val providerName: String = "算舟 AI",
-    val baseUrl: String = "https://suanzhouai.com/v1",
+    val providerName: String = "智谱免费",
+    val baseUrl: String = "https://open.bigmodel.cn/api/paas/v4",
     val apiKey: String = "",
-    val model: String = "gpt-6.3-astra",
+    val model: String = "glm-4-flash",
     val visionEnabled: Boolean = false,
     val temperature: Double = 0.3,
     val maxTokens: Int = 512
@@ -100,11 +100,13 @@ data class AiProviderPreset(
 )
 
 val DEFAULT_AI_PRESETS = listOf(
-    AiProviderPreset("算舟 AI", "https://suanzhouai.com/v1", "gpt-6.3-astra", true),
-    AiProviderPreset("智谱 GLM", "https://open.bigmodel.cn/api/paas/v4", "glm-4v-flash", true),
-    AiProviderPreset("阿里云百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-vl-plus", true),
-    AiProviderPreset("OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-2.0-flash-001", true),
-    AiProviderPreset("OpenAI 兼容", "https://api.openai.com/v1", "gpt-4o-mini", true)
+    AiProviderPreset("智谱免费", "https://open.bigmodel.cn/api/paas/v4", "glm-4-flash", false),
+    AiProviderPreset("硅基流动", "https://api.siliconflow.cn/v1", "Qwen/Qwen2.5-7B-Instruct", false),
+    AiProviderPreset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", false),
+    AiProviderPreset("本地 Ollama", "http://127.0.0.1:11434/v1", "qwen2.5:7b", false),
+    AiProviderPreset("阿里云百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus", false),
+    AiProviderPreset("OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-2.0-flash-001", false),
+    AiProviderPreset("OpenAI 兼容", "https://api.openai.com/v1", "gpt-4o-mini", false)
 )
 
 enum class AuditEventType(val label: String) {

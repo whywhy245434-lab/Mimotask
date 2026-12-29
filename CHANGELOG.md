@@ -1,5 +1,17 @@
 # MimoTask 版本更新日志
 
+## v2.3.1 (2026-12-29)
+- **本地敏感信息正则脱敏 + 全屏前标题上下文缓存**（`GuardAccessibilityService.kt`）：
+  - 读屏文本在离开本机前强制经过本地正则脱敏，自动替换 11 位手机号、18 位证件号、邮箱地址、16–19 位银行卡号与 4–6 位短信验证码，并附带 JVM 单元测试覆盖
+  - 新增按包名维护的 20 分钟全屏前标题缓存：当 B 站等 App 全屏播放隐藏标题控件树导致读屏文字少于 15 字时，自动回退携带 `[全屏前页面标题参考]`，显著降低全屏看网课的误判率
+- **免 Key 本地离线智能规则升级 + 免费 API 快捷预设**（`OpenAiClient.kt`、`Models.kt`、`ConfigScreen.kt`）：
+  - 未配置 API Key 时自动切换为「100% 本地离线规则模式」（零费用、零外发），词库扩展至 50+ 高信号学习/考研/编程工程词与 50+ 高信号娱乐词
+  - 「配置」页新增离线免 Key 说明提示，并将预设芯片更新为 **智谱免费 (`glm-4-flash`)、硅基流动 (`Qwen/Qwen2.5-7B-Instruct`)、DeepSeek (`deepseek-chat`)、本地 Ollama (`127.0.0.1:11434`)** 等（切换预设绝不自动打开截屏）
+- **GitHub Actions Tag 自动构建与发布 Release**（`.github/workflows/android-ci.yml`）：
+  - 推送 `v*` 标签后由 GitHub Actions 云端自动运行单元测试、编译 APK 并发布到 GitHub Releases，源码与安装包完全可追溯
+- **文档增强**（`README.md`）：
+  - 新增 100 条纯文字盲测准确率表与边界案例说明，更新 v2.3.1 APK SHA-256 指纹
+
 ## v2.3.0 (2026-12-29)
 - **隐私优先默认值与权限透明度升级**（`Models.kt`、`AppRepository.kt`、`ConfigScreen.kt`、`MainActivity.kt`、`PermissionHelper.kt`）：
   - `AiConfig.visionEnabled` 默认改为 `false`（默认纯文字判断，视觉截屏改为按需手动开启）

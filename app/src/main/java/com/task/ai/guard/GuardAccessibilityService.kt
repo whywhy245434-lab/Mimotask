@@ -8,6 +8,7 @@ import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 class GuardAccessibilityService : AccessibilityService() {
@@ -18,6 +19,25 @@ class GuardAccessibilityService : AccessibilityService() {
             private set
 
         private val screenshotExecutor = Executors.newSingleThreadExecutor()
+
+        private val lastMeaningfulTextByPkg = ConcurrentHashMap<String, Pair<Long, String>>()
+        private const val FULLSCREEN_CACHE_TTL_MS = 20L * 60_000L
+
+        private val REGEX_VERIFY_CODE = Regex("验证码[:：\\s]*\\d{4,6}")
+        private val REGEX_EMAIL = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}")
+        private val REGEX_ID_CARD = Regex("\\b\\d{17}[\\dXx]\\b")
+        private val REGEX_BANK_CARD = Regex("(?<!\\d)\\d{16,19}(?!\\d)")
+        private val REGEX_MOBILE = Regex("(?<!\\d)1[3-9]\\d{9}(?!\\d)")
+
+        fun redactSensitiveText(raw: String): String {
+            if (raw.isEmpty()) return raw
+            return raw
+                .replace(REGEX_VERIFY_CODE, "验证码[已脱敏]")
+                .replace(REGEX_EMAIL, "[邮箱已脱敏]")
+                .replace(REGEX_ID_CARD, "[证件号已脱敏]")
+                .replace(REGEX_BANK_CARD, "[卡号已脱敏]")
+                .replace(REGEX_MOBILE, "[手机号已脱敏]")
+        }
     }
 
     override fun onServiceConnected() {
@@ -43,7 +63,9 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     fun captureScreenText(): String {
-        val root = rootInActiveWindow ?: return ""
+        val root = rootInActiveWindow
+        val pkg = root?.packageName?.toString()?.takeIf { it.isNotBlank() }
+            ?: GuardEngine.runtime.value.activePackage
         val sb = StringBuilder()
         var visited = 0
 
@@ -68,8 +90,22 @@ class GuardAccessibilityService : AccessibilityService() {
             }
         }
 
-        runCatching { dfs(root) }
-        return sb.toString().trim()
+        if (root != null) {
+            runCatching { dfs(root) }
+        }
+        val redacted = redactSensitiveText(sb.toString().trim())
+        val now = System.currentTimeMillis()
+        if (pkg.isNotBlank()) {
+            if (redacted.length >= 20) {
+                lastMeaningfulTextByPkg[pkg] = now to redacted
+            } else if (redacted.length < 15) {
+                val cached = lastMeaningfulTextByPkg[pkg]
+                if (cached != null && now - cached.first <= FULLSCREEN_CACHE_TTL_MS) {
+                    return "[全屏前页面标题参考] ${cached.second}"
+                }
+            }
+        }
+        return redacted
     }
 
     fun captureCompressedScreenshotBase64(onResult: (String?) -> Unit) {

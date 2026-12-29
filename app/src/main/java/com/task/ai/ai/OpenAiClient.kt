@@ -409,25 +409,40 @@ object OpenAiClient {
         unfinishedTasks: List<TaskItem>
     ): PreCheckResult {
         if (!config.isConfigured) {
-            val productiveWords = listOf("教程", "课程", "教学", "编程", "代码", "英语", "考研", "文档", "笔记", "攻略", "原理", "学习")
-            val entertainWords = listOf("搞笑", "热舞", "颜值", "吃播", "八卦", "段子", "开黑", "五杀", "综艺", "短剧")
+            val productiveWords = listOf(
+                "高数", "线代", "线性代数", "微积分", "概率论", "考研", "408", "模电", "数电",
+                "信号与系统", "电路", "物理", "化学", "英语", "四级", "六级", "雅思", "托福",
+                "教程", "课程", "网课", "教学", "精讲", "强化课", "公开课", "讲座", "推导",
+                "编程", "代码", "算法", "数据结构", "操作系统", "计网", "组成原理", "数据库",
+                "Kotlin", "Python", "C++", "Java", "Rust", "PyTorch", "STM32", "ROS", "Linux", "Docker",
+                "论文", "笔记", "文档", "习题", "真题", "错题", "考点", "原理", "讲解", "复习",
+                "学习", "实战", "源码", "面试", "八股", "刷题", "攻略", "效率"
+            )
+            val entertainWords = listOf(
+                "搞笑", "鬼畜", "热舞", "颜值", "吃播", "八卦", "段子", "开黑", "五杀", "综艺",
+                "短剧", "爽剧", "抽卡", "盲盒", "探店", "整活", "恶搞", "整蛊", "吃瓜", "烂片",
+                "吐槽", "变装", "萌宠", "实况", "集锦", "翻唱", "恋情", "社死", "笑死", "躺平",
+                "电竞", "王者", "原神", "瓦罗兰特", "星穹铁道", "和平精英", "英雄联盟", "绝地求生",
+                "抽象", "沙雕", "下饭", "名场面", "爆笑", "反转", "连麦", "PK", "带货", "种草",
+                "追星", "饭圈", "番剧", "漫剪", "混剪", "二创"
+            )
             return when {
                 productiveWords.any { screenText.contains(it, ignoreCase = true) } -> PreCheckResult(
                     intent = ActivityIntent.PRODUCTIVE,
-                    confidence = 82,
-                    reason = "（本地预判）正在看学习/教程相关内容，不打扰你啦。",
-                    extendMinutes = 10
+                    confidence = 86,
+                    reason = "（本地离线规则）识别到学习/课程/技术内容，零打扰静默放行。",
+                    extendMinutes = 12
                 )
                 entertainWords.any { screenText.contains(it, ignoreCase = true) } -> PreCheckResult(
                     intent = ActivityIntent.ENTERTAINMENT,
-                    confidence = 80,
-                    reason = "（本地预判）当前页面偏向纯娱乐消遣。",
+                    confidence = 84,
+                    reason = "（本地离线规则）当前页面偏向纯娱乐消遣。",
                     extendMinutes = 0
                 )
                 else -> PreCheckResult(
                     intent = ActivityIntent.AMBIGUOUS,
                     confidence = 55,
-                    reason = "（本地预判）看不太清当前用途，轻声确认一下。",
+                    reason = "（本地离线规则）内容特征不够明确，轻声确认一下。",
                     extendMinutes = 0
                 )
             }
