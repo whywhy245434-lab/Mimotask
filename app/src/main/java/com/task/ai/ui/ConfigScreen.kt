@@ -255,6 +255,14 @@ fun ConfigScreen(
                             }
                         ) { Text("体验任务回访") }
                     }
+
+                    FilledTonalButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            GuardEngine.previewSilentPassPill()
+                            statusMessage = "已弹出灵动岛静默放行提示（2.6 秒自动收起）"
+                        }
+                    ) { Text("预览灵动岛静默放行") }
                 }
             }
         }

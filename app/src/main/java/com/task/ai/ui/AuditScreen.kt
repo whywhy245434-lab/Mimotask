@@ -43,8 +43,10 @@ import com.task.ai.data.AppRepository
 import com.task.ai.data.AppStateSnapshot
 import com.task.ai.data.AuditEventType
 import com.task.ai.data.AuditRecord
+import com.task.ai.data.TaskStatus
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -60,6 +62,33 @@ fun AuditScreen(snapshot: AppStateSnapshot) {
     var newMemoryInput by remember { mutableStateOf("") }
 
     val timeFmt = remember { SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()) }
+    val tokens = LocalTaskStyleTokens.current
+    val startOfTodayMs = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val todayRecords = remember(snapshot.auditRecords, startOfTodayMs) {
+        snapshot.auditRecords.filter { it.timestamp >= startOfTodayMs }
+    }
+    val silentPassCount = todayRecords.count { it.eventType == AuditEventType.SILENT_PASS }
+    val gentlePullBackCount = todayRecords.count {
+        it.eventType == AuditEventType.HARD_BLOCK ||
+            it.eventType == AuditEventType.SPOT_CHECK_WARN ||
+            it.eventType == AuditEventType.EXCUSE_REJECTED
+    }
+    val todayFocusMinutes = remember(snapshot.tasks) {
+        val nowMs = System.currentTimeMillis()
+        snapshot.tasks.sumOf { t ->
+            val extra = if (t.status == TaskStatus.IN_PROGRESS && t.startedAt != null) {
+                ((nowMs - t.startedAt) / 1000L).toInt().coerceAtLeast(0)
+            } else 0
+            t.actualSeconds + extra
+        } / 60
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -68,6 +97,63 @@ fun AuditScreen(snapshot: AppStateSnapshot) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Spacer(Modifier.height(4.dp)) }
+
+        // Today's Focus Guard Stats Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(tokens.cardBorderWidth, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "今日护航战绩",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "自律分 ${snapshot.disciplineScore}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        GuardMetricCell(
+                            value = "${silentPassCount} 次",
+                            label = "学习静默放行",
+                            accent = TaskPalette.MintSuccess,
+                            modifier = Modifier.weight(1f)
+                        )
+                        GuardMetricCell(
+                            value = "${gentlePullBackCount} 次",
+                            label = "温柔拉回",
+                            accent = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        GuardMetricCell(
+                            value = "${todayFocusMinutes}m",
+                            label = "今日专注",
+                            accent = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
 
         // MIMO Notepad & Long-Term Memory Space
         item {
@@ -379,5 +465,39 @@ fun AuditScreen(snapshot: AppStateSnapshot) {
         }
 
         item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun GuardMetricCell(
+    value: String,
+    label: String,
+    accent: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
     }
 }

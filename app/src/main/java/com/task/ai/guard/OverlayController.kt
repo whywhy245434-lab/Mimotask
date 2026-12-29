@@ -10,11 +10,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -27,13 +30,15 @@ class OverlayController(private val context: Context) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentView: View? = null
+    private var pillView: View? = null
+    private var pillDismissRunnable: Runnable? = null
 
-    private val googleBlue = Color.parseColor("#4285F4")
-    private val googleRed = Color.parseColor("#EA4335")
-    private val googleYellow = Color.parseColor("#FBBC05")
-    private val googleGreen = Color.parseColor("#34A853")
-    private val inkPrimary = Color.parseColor("#1F2937")
-    private val inkSecondary = Color.parseColor("#5F6368")
+    private val accentBlue = Color.parseColor("#2563EB")
+    private val accentCoral = Color.parseColor("#F25C6E")
+    private val accentAmber = Color.parseColor("#D97706")
+    private val accentMint = Color.parseColor("#10B981")
+    private val inkPrimary = Color.parseColor("#111827")
+    private val inkSecondary = Color.parseColor("#6B7280")
 
     private fun dp(value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()
@@ -104,6 +109,149 @@ class OverlayController(private val context: Context) {
             runCatching {
                 windowManager.addView(finalView, params)
                 currentView = finalView
+                finalView.translationY = -dp(24).toFloat()
+                finalView.alpha = 0f
+                finalView.animate()
+                    .translationY(0f)
+                    .alpha(1f)
+                    .setDuration(220L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+        }
+    }
+
+    fun showSilentPassPill(
+        appName: String,
+        extendMinutes: Int,
+        reason: String = "识别为学习内容"
+    ) {
+        if (!Settings.canDrawOverlays(context)) return
+        mainHandler.post {
+            pillDismissRunnable?.let { mainHandler.removeCallbacks(it) }
+            pillDismissRunnable = null
+            pillView?.let { old ->
+                runCatching { windowManager.removeView(old) }
+                pillView = null
+            }
+
+            val wrapper = FrameLayout(context).apply {
+                clipChildren = false
+                clipToPadding = false
+                setPadding(dp(16), dp(44), dp(16), dp(12))
+            }
+
+            val pill = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(50).toFloat()
+                    setColor(Color.parseColor("#E6171A21"))
+                    setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+                }
+                elevation = dp(12).toFloat()
+                setPadding(dp(10), dp(8), dp(14), dp(8))
+            }
+
+            val avatar = ImageView(context).apply {
+                setImageResource(R.drawable.ic_launcher_foreground)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#CFE0D6"))
+                }
+            }
+
+            val mintDot = View(context).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#34D399"))
+                }
+            }
+
+            val prefix = when {
+                reason.isNotBlank() && reason != "识别为学习内容" && reason.length <= 10 -> reason
+                else -> "识别为学习"
+            }
+            val labelText = "$prefix · 静默放行 +${extendMinutes}m"
+            val label = TextView(context).apply {
+                text = labelText
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+            }
+
+            pill.addView(avatar, LinearLayout.LayoutParams(dp(22), dp(22)))
+            pill.addView(
+                mintDot,
+                LinearLayout.LayoutParams(dp(7), dp(7)).apply {
+                    marginStart = dp(8)
+                    marginEnd = dp(7)
+                }
+            )
+            pill.addView(
+                label,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+
+            wrapper.addView(
+                pill,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER_HORIZONTAL
+                )
+            )
+
+            val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                overlayType(),
+                flags,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            }
+
+            runCatching {
+                windowManager.addView(wrapper, params)
+                pillView = wrapper
+                pill.translationY = -dp(36).toFloat()
+                pill.alpha = 0f
+                pill.animate()
+                    .translationY(0f)
+                    .alpha(1f)
+                    .setDuration(240L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+
+                val dismissTask = Runnable {
+                    pill.animate()
+                        .translationY(-dp(28).toFloat())
+                        .alpha(0f)
+                        .setDuration(240L)
+                        .setInterpolator(DecelerateInterpolator())
+                        .withEndAction {
+                            if (pillView === wrapper) {
+                                runCatching { windowManager.removeView(wrapper) }
+                                pillView = null
+                            }
+                        }
+                        .start()
+                }
+                pillDismissRunnable = dismissTask
+                mainHandler.postDelayed(dismissTask, 2600L)
             }
         }
     }
@@ -116,18 +264,69 @@ class OverlayController(private val context: Context) {
             setStroke(dp(1), strokeColor)
         }
 
-    private fun googleRainbowBar(
-        colors: IntArray = intArrayOf(googleBlue, googleRed, googleYellow, googleGreen)
-    ): View = View(context).apply {
-        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors).apply {
-            cornerRadius = dp(4).toFloat()
+    private fun accentHairline(color: Int = accentBlue): View = View(context).apply {
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(50).toFloat()
+            setColor(color)
         }
+        alpha = 0.22f
+        layoutParams = LinearLayout.LayoutParams(
+            dp(42),
+            dp(4)
+        ).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(12)
+        }
+    }
+
+    private fun mimoAvatarHeader(
+        badgeText: String,
+        badgeBgColor: Int,
+        badgeTextColor: Int,
+        centered: Boolean = false
+    ): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = if (centered) Gravity.CENTER else Gravity.CENTER_VERTICAL
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(6)
+            LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            bottomMargin = dp(14)
+            bottomMargin = dp(10)
         }
+
+        val avatar = ImageView(context).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#CFE0D6"))
+            }
+        }
+
+        val pill = TextView(context).apply {
+            text = badgeText
+            setTextColor(badgeTextColor)
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(50).toFloat()
+                setColor(badgeBgColor)
+            }
+            setPadding(dp(11), dp(4), dp(11), dp(4))
+        }
+
+        addView(avatar, LinearLayout.LayoutParams(dp(26), dp(26)))
+        addView(
+            pill,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(8)
+            }
+        )
     }
 
     private fun badgePill(text: String, bgColor: Int, textColor: Int): TextView =
@@ -195,10 +394,10 @@ class OverlayController(private val context: Context) {
                 setPadding(dp(22), dp(20), dp(22), dp(20))
             }
 
-            val badge = badgePill(
+            val header = mimoAvatarHeader(
                 "✨ MIMO 温柔提醒",
-                Color.parseColor("#E8F0FE"),
-                Color.parseColor("#1967D2")
+                Color.parseColor("#EFF6FF"),
+                Color.parseColor("#1D4ED8")
             )
 
             val title = TextView(context).apply {
@@ -235,7 +434,7 @@ class OverlayController(private val context: Context) {
 
             val feedback = TextView(context).apply {
                 text = ""
-                setTextColor(googleRed)
+                setTextColor(accentCoral)
                 textSize = 13f
                 setPadding(0, dp(8), 0, dp(10))
             }
@@ -250,13 +449,13 @@ class OverlayController(private val context: Context) {
                 openTaskApp()
             }
 
-            val submitBtn = pillButton("告诉 AI 继续看", googleBlue, Color.WHITE) {
+            val submitBtn = pillButton("告诉 AI 继续看", accentBlue, Color.WHITE) {
                 val reason = input.text.toString().trim()
-                feedback.setTextColor(googleBlue)
+                feedback.setTextColor(accentBlue)
                 feedback.text = "正在听你说..."
                 onSubmitExcuse(reason) { msg ->
                     mainHandler.post {
-                        feedback.setTextColor(googleRed)
+                        feedback.setTextColor(accentCoral)
                         feedback.text = msg
                     }
                 }
@@ -270,8 +469,8 @@ class OverlayController(private val context: Context) {
             btnRow.addView(backBtn)
             btnRow.addView(submitBtn, lpBtn)
 
-            card.addView(googleRainbowBar())
-            card.addView(badge)
+            card.addView(accentHairline(accentBlue))
+            card.addView(header)
             card.addView(title)
             card.addView(subtitle)
             card.addView(input)
@@ -304,10 +503,10 @@ class OverlayController(private val context: Context) {
                 setPadding(dp(20), dp(18), dp(20), dp(18))
             }
 
-            val badge = badgePill(
+            val header = mimoAvatarHeader(
                 "💬 MIMO 轻声提醒 · $appName",
-                Color.parseColor("#FEF7E0"),
-                Color.parseColor("#B06000")
+                Color.parseColor("#FEF3C7"),
+                Color.parseColor("#B45309")
             )
 
             val body = TextView(context).apply {
@@ -326,7 +525,7 @@ class OverlayController(private val context: Context) {
                 dismiss()
                 onContinue()
             }
-            val backBtn = pillButton("回 MimoTask 换换节奏", googleBlue, Color.WHITE) {
+            val backBtn = pillButton("回 MimoTask 换换节奏", accentBlue, Color.WHITE) {
                 onReturnToTask()
                 openTaskApp()
             }
@@ -338,8 +537,8 @@ class OverlayController(private val context: Context) {
             row.addView(dismissBtn)
             row.addView(backBtn, lp)
 
-            card.addView(googleRainbowBar(intArrayOf(googleYellow, googleRed, googleBlue, googleGreen)))
-            card.addView(badge)
+            card.addView(accentHairline(accentAmber))
+            card.addView(header)
             card.addView(body)
             card.addView(row)
             wrapper.addView(card)
@@ -378,10 +577,11 @@ class OverlayController(private val context: Context) {
                 gravity = Gravity.CENTER_HORIZONTAL
             }
 
-            val badge = badgePill(
+            val header = mimoAvatarHeader(
                 "☀️ MIMO 提醒你歇会儿",
-                Color.parseColor("#E8F0FE"),
-                Color.parseColor("#1967D2")
+                Color.parseColor("#EFF6FF"),
+                Color.parseColor("#1D4ED8"),
+                centered = true
             )
 
             val title = TextView(context).apply {
@@ -414,8 +614,8 @@ class OverlayController(private val context: Context) {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
 
-            card.addView(googleRainbowBar())
-            card.addView(badge)
+            card.addView(accentHairline(accentMint))
+            card.addView(header)
             card.addView(title)
             card.addView(desc)
             card.addView(taskBox, boxLp)
@@ -437,18 +637,18 @@ class OverlayController(private val context: Context) {
 
                 val feedback = TextView(context).apply {
                     text = ""
-                    setTextColor(googleRed)
+                    setTextColor(accentCoral)
                     textSize = 13f
                     setPadding(0, dp(6), 0, dp(6))
                 }
 
-                val submitExcuseBtn = pillButton("跟 AI 说一声，多看一会儿", googleGreen, Color.WHITE) {
+                val submitExcuseBtn = pillButton("跟 AI 说一声，多看一会儿", accentMint, Color.WHITE) {
                     val txt = excuseInput.text.toString().trim()
-                    feedback.setTextColor(googleBlue)
+                    feedback.setTextColor(accentBlue)
                     feedback.text = "正在听你说..."
                     onSubmitExcuse(txt) { msg ->
                         mainHandler.post {
-                            feedback.setTextColor(googleRed)
+                            feedback.setTextColor(accentCoral)
                             feedback.text = msg
                         }
                     }
@@ -463,7 +663,7 @@ class OverlayController(private val context: Context) {
                 card.addView(submitExcuseBtn, submitLp)
             }
 
-            val returnBtn = pillButton("好呀，回 MimoTask 看看", googleBlue, Color.WHITE) {
+            val returnBtn = pillButton("好呀，回 MimoTask 看看", accentBlue, Color.WHITE) {
                 openTaskApp()
             }.apply {
                 textSize = 15f
@@ -508,10 +708,10 @@ class OverlayController(private val context: Context) {
                 setPadding(dp(20), dp(18), dp(20), dp(18))
             }
 
-            val badge = badgePill(
+            val header = mimoAvatarHeader(
                 "🌟 已连续用机 ${continuousMinutes} 分钟 · 换件事做吧",
-                Color.parseColor("#E6F4EA"),
-                Color.parseColor("#137333")
+                Color.parseColor("#ECFDF5"),
+                Color.parseColor("#047857")
             )
 
             val body = TextView(context).apply {
@@ -537,7 +737,7 @@ class OverlayController(private val context: Context) {
                 dismiss()
                 onSnooze()
             }
-            val goBtn = pillButton("去任务栏做这件事", googleGreen, Color.WHITE) {
+            val goBtn = pillButton("去任务栏做这件事", accentMint, Color.WHITE) {
                 onOpenTask()
                 openTaskApp()
             }
@@ -549,8 +749,8 @@ class OverlayController(private val context: Context) {
             row.addView(snoozeBtn)
             row.addView(goBtn, lp)
 
-            card.addView(googleRainbowBar(intArrayOf(googleBlue, googleGreen, googleYellow, googleRed)))
-            card.addView(badge)
+            card.addView(accentHairline(accentMint))
+            card.addView(header)
             card.addView(body)
             card.addView(row)
             wrapper.addView(card)
@@ -630,7 +830,7 @@ class OverlayController(private val context: Context) {
 
             val replyStatus = TextView(context).apply {
                 text = ""
-                setTextColor(googleGreen)
+                setTextColor(accentMint)
                 textSize = 13f
                 visibility = View.GONE
                 setPadding(dp(4), 0, dp(4), dp(8))
@@ -651,12 +851,12 @@ class OverlayController(private val context: Context) {
                 setPadding(dp(14), dp(9), dp(14), dp(9))
             }
 
-            val sendBtn = pillButton("回复", Color.parseColor("#F25C6E"), Color.WHITE) {
+            val sendBtn = pillButton("回复", accentCoral, Color.WHITE) {
                 val txt = input.text.toString().trim()
                 if (txt.isEmpty()) return@pillButton
                 input.setText("")
                 replyStatus.visibility = View.VISIBLE
-                replyStatus.setTextColor(googleBlue)
+                replyStatus.setTextColor(accentBlue)
                 replyStatus.text = "MIMO 正在回复..."
                 onQuickReply(txt) { reply ->
                     mainHandler.post {
@@ -676,7 +876,7 @@ class OverlayController(private val context: Context) {
                 ).apply { marginStart = dp(8) }
             )
 
-            card.addView(googleRainbowBar())
+            card.addView(accentHairline(accentCoral))
             card.addView(header)
             card.addView(msgView)
             card.addView(replyStatus)
@@ -711,10 +911,10 @@ class OverlayController(private val context: Context) {
                 setPadding(dp(18), dp(16), dp(18), dp(16))
             }
 
-            val badge = badgePill(
+            val header = mimoAvatarHeader(
                 "MIMO 任务回访",
-                Color.parseColor("#E8F0FE"),
-                Color.parseColor("#1967D2")
+                Color.parseColor("#EFF6FF"),
+                Color.parseColor("#1D4ED8")
             )
 
             val title = TextView(context).apply {
@@ -737,12 +937,12 @@ class OverlayController(private val context: Context) {
                 gravity = Gravity.CENTER_VERTICAL
             }
 
-            val doneBtn = pillButton("已完成", googleGreen, Color.WHITE) {
+            val doneBtn = pillButton("已完成", accentMint, Color.WHITE) {
                 dismiss()
                 onCompleted()
             }
 
-            val inProgBtn = pillButton("进行中", googleBlue, Color.WHITE) {
+            val inProgBtn = pillButton("进行中", accentBlue, Color.WHITE) {
                 subContainer.removeAllViews()
                 subContainer.visibility = View.VISIBLE
                 val hint = TextView(context).apply {
@@ -755,7 +955,7 @@ class OverlayController(private val context: Context) {
                     dismiss()
                     onInProgressMuteTwoDays()
                 }
-                val askLater = pillButton("过段时间再问（${reAskMinutes}分钟后）", googleBlue, Color.WHITE) {
+                val askLater = pillButton("过段时间再问（${reAskMinutes}分钟后）", accentBlue, Color.WHITE) {
                     dismiss()
                     onInProgressAskLater()
                 }
@@ -815,8 +1015,8 @@ class OverlayController(private val context: Context) {
                 }
             }
 
-            card.addView(googleRainbowBar())
-            card.addView(badge)
+            card.addView(accentHairline(accentBlue))
+            card.addView(header)
             card.addView(title)
             card.addView(mainRow)
             card.addView(subContainer)

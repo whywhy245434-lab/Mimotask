@@ -681,6 +681,11 @@ object GuardEngine {
                         scoreDelta = 1
                     )
                 )
+                overlay.showSilentPassPill(
+                    appName = rule.appName,
+                    extendMinutes = triage.extendMinutes.coerceAtLeast(5),
+                    reason = triage.reason
+                )
             }
 
             ActivityIntent.AMBIGUOUS -> {
@@ -873,6 +878,10 @@ object GuardEngine {
                 triggerHardBlock(rule, "刚才不小心滑到别的内容啦，先休息一下换换节奏吧：${result.reason}")
             }
         }
+    }
+
+    fun previewSilentPassPill() {
+        overlay.showSilentPassPill("B站", 12, "识别为学习内容")
     }
 
     fun previewTimeoutExcuseOverlay() {
