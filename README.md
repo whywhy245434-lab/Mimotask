@@ -44,8 +44,8 @@
 > - **支持 100% 本地离线免 Key 模式 & GitHub Actions 云端自动构建 Release**：不填 API Key 也能用离线规则守护（零费用、零外发）；每个 `v*` 标签均由 GitHub Actions 自动测试、编译并发布 Release APK。
 > - **单次调用成本参考**：一次静默预判约消耗 `400–700 tokens`。若使用 `glm-4-flash`（免费额度）或 `deepseek-chat` / `gpt-4o-mini` 等轻量模型，单次判断约 **¥0–¥0.003**（每天触发 10 次约 0–3 分钱）。
 > - **安全红线**：请勿将银行、支付、密码管理或私密聊天 App 加入监督规则。
-> - **v2.3.1 APK 校验指纹**：
->   - APK `SHA-256`：`52abcb0cd8f395a9e8ee3c93fe9793967d0f869b76a0cfd0c31aa6ff48bf6e22`
+> - **v2.3.2 APK 校验指纹**：
+>   - APK `SHA-256`：`e964d86efe080e025358df88fdd10cf3050056827b0e62091250f62eebe0f37e`
 >   - 签名证书 `SHA-256`：`65497dfa48988ccfbec2c9bfb3348858447e842f77261efcdb47001cc3929211`
 
 ### 100 条纯文字盲测结果（关闭截屏模式）
