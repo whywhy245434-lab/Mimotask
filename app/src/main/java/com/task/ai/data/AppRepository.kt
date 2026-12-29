@@ -291,7 +291,7 @@ object AppRepository {
                 baseUrl = obj.optString("baseUrl", "https://open.bigmodel.cn/api/paas/v4"),
                 apiKey = obj.optString("apiKey", ""),
                 model = obj.optString("model", "glm-4v-flash"),
-                visionEnabled = obj.optBoolean("visionEnabled", true),
+                visionEnabled = obj.optBoolean("visionEnabled", false),
                 temperature = obj.optDouble("temperature", 0.3),
                 maxTokens = obj.optInt("maxTokens", 512)
             )

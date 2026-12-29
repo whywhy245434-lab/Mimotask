@@ -76,6 +76,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -108,7 +114,8 @@ fun AiChatScreen(
     runtime: GuardRuntimeState,
     imeVisible: Boolean,
     onOpenTask: (String) -> Unit = {},
-    onOpenStartupCheck: () -> Unit = {}
+    onOpenStartupCheck: () -> Unit = {},
+    onOpenDemo: () -> Unit = {}
 ) {
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
@@ -250,6 +257,12 @@ fun AiChatScreen(
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
+                        val guardRestricted = runtime.monitoringEnabled && runtime.statusText.contains("受限")
+                        val statusDotColor = when {
+                            guardRestricted -> MaterialTheme.colorScheme.error
+                            runtime.monitoringEnabled -> TaskPalette.MintSuccess
+                            else -> MaterialTheme.colorScheme.outline
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "MIMO",
@@ -261,20 +274,17 @@ fun AiChatScreen(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(
-                                        if (runtime.monitoringEnabled) TaskPalette.MintSuccess
-                                        else MaterialTheme.colorScheme.outline
-                                    )
+                                    .background(statusDotColor)
                             )
                         }
                         Text(
                             text = when {
-                                runtime.monitoringEnabled && runtime.statusText.contains("受限") -> "守护异常 · 点此修复"
+                                guardRestricted -> "守护异常 · 点此修复"
                                 runtime.monitoringEnabled -> "守护中 · 待办 $pendingCount"
                                 else -> "待机 · 待办 $pendingCount"
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (runtime.monitoringEnabled && runtime.statusText.contains("受限")) {
+                            color = if (guardRestricted) {
                                 MaterialTheme.colorScheme.error
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -355,6 +365,57 @@ fun AiChatScreen(
                     thickness = 0.6.dp,
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
+            }
+        }
+
+        // Compact 30-second zero-key / zero-permission demo banner when API is not configured yet
+        if (!snapshot.aiConfig.isConfigured) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenDemo()
+                    }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "30 秒体验核心原理（免 Key / 免权限）",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = "看 B站学线代 vs 刷娱乐短视频，MIMO 如何区分放行与提醒",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary
+                    ) {
+                        Text(
+                            text = "体验",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -590,12 +651,23 @@ fun AiChatScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        singleLine = false,
                         maxLines = 4,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(
                             onSend = { sendMessage(inputText) }
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent { event ->
+                                if (event.key == Key.Enter && event.type == KeyEventType.KeyUp && !event.isShiftPressed) {
+                                    if (inputText.isNotBlank() || attachedImageBase64 != null || attachedFileText != null) {
+                                        sendMessage(inputText)
+                                        return@onPreviewKeyEvent true
+                                    }
+                                }
+                                false
+                            }
                     )
                 }
 

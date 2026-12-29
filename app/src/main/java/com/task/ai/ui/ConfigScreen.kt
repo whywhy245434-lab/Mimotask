@@ -293,7 +293,6 @@ fun ConfigScreen(
                                     providerName = preset.name
                                     baseUrl = preset.baseUrl
                                     model = preset.defaultModel
-                                    visionEnabled = preset.supportsVision
                                 },
                                 label = { Text(preset.name) }
                             )
@@ -331,7 +330,7 @@ fun ConfigScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("开启视觉截屏双模式（Android 11+）", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "仅在抽查瞬间截屏压缩并立即回收 Bitmap",
+                                "默认关闭 · 仅在抽查瞬间截屏压缩并立即回收 Bitmap",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

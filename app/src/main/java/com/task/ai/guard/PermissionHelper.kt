@@ -129,11 +129,15 @@ object PermissionHelper {
             }
         }
         // Fallback: App Details settings page (battery / auto-start / restricted settings)
-        val fallback = Intent(
+        openAppDetailsSettings(context)
+    }
+
+    fun openAppDetailsSettings(context: Context) {
+        val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.parse("package:${context.packageName}")
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(fallback)
+        context.startActivity(intent)
     }
 
     fun isAccessibilityServiceAlive(): Boolean = GuardAccessibilityService.instance != null

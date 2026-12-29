@@ -84,7 +84,7 @@ data class AiConfig(
     val baseUrl: String = "https://suanzhouai.com/v1",
     val apiKey: String = "",
     val model: String = "gpt-6.3-astra",
-    val visionEnabled: Boolean = true,
+    val visionEnabled: Boolean = false,
     val temperature: Double = 0.3,
     val maxTokens: Int = 512
 ) {
@@ -255,6 +255,7 @@ fun defaultAppRules(): List<AppRule> = listOf(
     AppRule(
         packageName = "com.tencent.mobileqq",
         appName = "QQ",
+        enabled = false,
         singleSessionLimitMin = 10,
         dailyLimitMin = 60,
         checkIntervalMinMin = 3,

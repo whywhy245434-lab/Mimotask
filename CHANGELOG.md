@@ -1,5 +1,20 @@
 # MimoTask 版本更新日志
 
+## v2.3.0 (2026-12-29)
+- **隐私优先默认值与权限透明度升级**（`Models.kt`、`AppRepository.kt`、`ConfigScreen.kt`、`MainActivity.kt`、`PermissionHelper.kt`）：
+  - `AiConfig.visionEnabled` 默认改为 `false`（默认纯文字判断，视觉截屏改为按需手动开启）
+  - 默认规则中 QQ（`com.tencent.mobileqq`）改为 `enabled = false`，减少首次使用的隐私顾虑
+  - 启动自检弹窗顶部新增「零官方服务器」隐私透明说明，并在无障碍服务项下新增 Android 13+ 受限设置（Restricted Settings）引导与一键跳转「应用详情」
+- **新增「30 秒体验核心原理（免 Key / 免权限）」互动模拟器**（`DemoExperienceDialog.kt`、`MainActivity.kt`、`AiChatScreen.kt`）：
+  - 无需填写 API Key、无需开启无障碍权限，即可交互体验「B站看《线性代数强化课》→ PRODUCTIVE 静默放行 +12 分钟」与「滑进娱乐短视频 → ENTERTAINMENT 温柔提醒（不锁死）」双场景
+  - 内置可展开的「查看发给 AI 的脱敏请求样例」JSON 预览，清晰展示仅发往用户自填 API 的脱敏文本结构
+  - 在启动自检弹窗与未配置 API 时的主对话页均提供醒目体验入口
+- **修复 4 项真机/模拟器实测 UI 与交互问题**：
+  - 修复顶栏 `MIMO` 状态圆点在「守护异常（受限）」时仍显示绿点的问题，现准确区分绿（守护中）/ 红（受限异常）/ 灰（待机）
+  - 修复主界面 `Scaffold` 底部双重叠加 `navigationBars` inset 导致输入框与底栏间多出 ~48dp 空白的问题，同时保证弹出输入法时无缝贴合顶起
+  - 优化启动自检弹窗文案换行（消除孤字折行）并为内容区增加 `verticalScroll` 防止小屏裁剪按钮
+  - 优化聊天输入框 `BasicTextField`：保留多行粘贴能力并支持 Enter 键快捷发送
+
 ## v2.2.0 (2026-12-28)
 - **重构 MIMO 对话协议与提示词（告别降智感）**（`OpenAiClient.kt`）：
   - 废除强制纯 JSON 包裹，改为自然语言优先 + 尾部 `<mimo_actions>[...]</mimo_actions>` 动作协议（流式输出自动实时隐藏标签、保留旧 JSON 兜底），回复更自然、流畅、像真人搭子

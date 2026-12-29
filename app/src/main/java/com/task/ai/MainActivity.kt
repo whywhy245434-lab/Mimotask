@@ -9,25 +9,28 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +82,7 @@ import com.task.ai.guard.PermissionHelper
 import com.task.ai.ui.AiChatScreen
 import com.task.ai.ui.AuditScreen
 import com.task.ai.ui.ConfigScreen
+import com.task.ai.ui.DemoExperienceDialog
 import com.task.ai.ui.FullScreenTaskSheet
 import com.task.ai.ui.RulesScreen
 import com.task.ai.ui.TaskPalette
@@ -132,6 +137,7 @@ private fun TaskRootScreen(snapshot: AppStateSnapshot, onRequestNotificationPerm
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeFullScreenTaskId by remember { mutableStateOf<String?>(null) }
     var showStartupDialog by remember { mutableStateOf(true) }
+    var showDemoDialog by remember { mutableStateOf(false) }
     var permRefreshTick by remember { mutableIntStateOf(0) }
     val runtime by GuardEngine.runtime.collectAsState()
 
@@ -233,8 +239,9 @@ private fun TaskRootScreen(snapshot: AppStateSnapshot, onRequestNotificationPerm
                 .let { mod ->
                     if (selectedTab == 0) mod.statusBarsPadding() else mod
                 }
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                .padding(bottom = if (imeVisible) 8.dp else 0.dp)
+                .let { mod ->
+                    if (imeVisible) mod.windowInsetsPadding(WindowInsets.ime).padding(bottom = 8.dp) else mod
+                }
         ) {
             Crossfade(targetState = selectedTab, animationSpec = tween(180)) { tab ->
                 when (tab) {
@@ -243,7 +250,8 @@ private fun TaskRootScreen(snapshot: AppStateSnapshot, onRequestNotificationPerm
                         runtime = runtime,
                         imeVisible = imeVisible,
                         onOpenTask = { activeFullScreenTaskId = it },
-                        onOpenStartupCheck = { showStartupDialog = true }
+                        onOpenStartupCheck = { showStartupDialog = true },
+                        onOpenDemo = { showDemoDialog = true }
                     )
                     1 -> TasksScreen(snapshot = snapshot, runtime = runtime)
                     2 -> RulesScreen(snapshot = snapshot)
@@ -283,10 +291,22 @@ private fun TaskRootScreen(snapshot: AppStateSnapshot, onRequestNotificationPerm
                 }
             },
             onOpenAccessibility = { PermissionHelper.openAccessibilitySettings(context) },
+            onOpenAppDetails = { PermissionHelper.openAppDetailsSettings(context) },
             onOpenOverlay = { PermissionHelper.openOverlaySettings(context) },
             onRequestNotification = onRequestNotificationPermission,
             onOpenAutoStart = { PermissionHelper.openAutoStartSettings(context) },
+            onOpenDemo = {
+                showStartupDialog = false
+                showDemoDialog = true
+            },
             onDismiss = { showStartupDialog = false }
+        )
+    }
+
+    if (showDemoDialog) {
+        DemoExperienceDialog(
+            onDismiss = { showDemoDialog = false },
+            onGoConfigureApi = { selectedTab = 4 }
         )
     }
 }
@@ -299,9 +319,11 @@ private fun StartupReadinessDialog(
     notifOk: Boolean,
     onToggleGuard: () -> Unit,
     onOpenAccessibility: () -> Unit,
+    onOpenAppDetails: () -> Unit,
     onOpenOverlay: () -> Unit,
     onRequestNotification: () -> Unit,
     onOpenAutoStart: () -> Unit,
+    onOpenDemo: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -314,12 +336,39 @@ private fun StartupReadinessDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "为了确保专注守护稳定生效、不被系统杀后台，建议确认以下关键项：",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "零官方服务器：守护仅在需要判断时把受监督 App 的屏幕文字发往你自己填写的 API（默认关闭截屏与 QQ 监督）",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = onOpenDemo,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = "30 秒体验核心原理（免 Key / 免权限）",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
 
                 StartupCheckItem(
                     title = "开启低功耗专注守护",
@@ -329,15 +378,18 @@ private fun StartupReadinessDialog(
                     onClick = onToggleGuard
                 )
                 StartupCheckItem(
-                    title = "无障碍守护服务（实时检测）",
-                    subtitle = if (accAlive) "已实时连接" else "未连接（若系统显示已开，请关闭再重开）",
+                    title = "无障碍守护服务",
+                    subtitle = if (accAlive) "已实时连接" else "未连接（若已开请重开）",
                     ready = accAlive,
                     actionLabel = if (accAlive) "正常" else "去开启",
-                    onClick = onOpenAccessibility
+                    onClick = onOpenAccessibility,
+                    extraHint = if (!accAlive) "Android 13+ 若开关灰色无法点击，请点「应用详情 → 右上角 ⋮ → 允许受限设置」" else null,
+                    extraActionLabel = if (!accAlive) "应用详情" else null,
+                    onExtraAction = if (!accAlive) onOpenAppDetails else null
                 )
                 StartupCheckItem(
                     title = "悬浮窗权限",
-                    subtitle = if (overlayOk) "已授权，可弹窗与呼出悬浮球" else "未授权，守护提醒与悬浮球无法弹出",
+                    subtitle = if (overlayOk) "已授权，可弹窗与呼出悬浮球" else "未授权，提醒与悬浮球无法弹出",
                     ready = overlayOk,
                     actionLabel = if (overlayOk) "已授权" else "去授权",
                     onClick = onOpenOverlay
@@ -351,7 +403,7 @@ private fun StartupReadinessDialog(
                 )
                 StartupCheckItem(
                     title = "开机自启与后台保活",
-                    subtitle = "建议在系统设置允许自启与无限制耗电，防守护失效",
+                    subtitle = "允许自启与无限制耗电，防杀后台",
                     ready = false,
                     neutral = true,
                     actionLabel = "去设置",
@@ -384,7 +436,10 @@ private fun StartupCheckItem(
     ready: Boolean,
     neutral: Boolean = false,
     actionLabel: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    extraHint: String? = null,
+    extraActionLabel: String? = null,
+    onExtraAction: (() -> Unit)? = null
 ) {
     val dotColor = when {
         ready -> TaskPalette.MintSuccess
@@ -396,39 +451,72 @@ private fun StartupCheckItem(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                TextButton(onClick = onClick) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
-            Spacer(Modifier.width(6.dp))
-            TextButton(onClick = onClick) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+            if (extraHint != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = extraHint,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (extraActionLabel != null && onExtraAction != null) {
+                        Text(
+                            text = extraActionLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onExtraAction)
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
+                }
             }
         }
     }
