@@ -1,0 +1,4 @@
+-dontwarn java.lang.invoke.StringConcatFactory
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keep class com.task.ai.guard.GuardAccessibilityService { *; }
+-keep class com.task.ai.guard.GuardForegroundService { *; }

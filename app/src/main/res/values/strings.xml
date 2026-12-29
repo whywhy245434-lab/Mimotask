@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MimoTask</string>
+    <string name="accessibility_service_label">MimoTask 娱乐守护无障碍服务</string>
+    <string name="accessibility_service_description">仅监听应用切换事件（不监听高频滚动），在娱乐软件超时或 AI 随机抽查瞬间读取屏幕文字与按需截屏，帮助保持专注。</string>
+</resources>
